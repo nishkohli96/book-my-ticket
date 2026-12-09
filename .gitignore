@@ -22,6 +22,7 @@ coverage
 .DS_Store
 .env
 .env.*
+!.env.example
 *.log
 .pnp.js
 *.pem
