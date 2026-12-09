@@ -1,4 +1,5 @@
 import { type Router } from 'express';
+import { appConfig } from '@/constants';
 import { authRouter } from './auth/controller';
 import { profileRouter } from './profile/controller';
 import { sessionRouter } from './session/controller';
@@ -9,7 +10,7 @@ type RouteInfo = {
 };
 
 function generatePrefix(routeName: string) {
-  return `/api/user${routeName}`;
+  return `/api/user/${appConfig.version}${routeName}`;
 }
 
 const routesList: RouteInfo[] = [

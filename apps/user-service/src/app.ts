@@ -4,6 +4,7 @@ import express, {
   type Response,
 } from 'express';
 import cors from 'cors';
+import helmet from 'helmet';
 import { ENV_CONFIG } from '@/constants';
 import { requestLogger } from '@/middleware';
 import { routesList } from '@/routes';
@@ -16,6 +17,7 @@ type HealthResponse = {
   message: string;
 };
 
+app.use(helmet());
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 
