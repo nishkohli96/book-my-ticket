@@ -146,6 +146,7 @@ class AuthService {
           lastName: usersSchema.lastName,
           email: usersSchema.email,
           passwordHash: usersSchema.passwordHash,
+          isActive: usersSchema.isActive,
         })
         .from(usersSchema)
         .where(eq(usersSchema.email, email))
@@ -161,6 +162,15 @@ class AuthService {
           statusCode: 401,
           message: 'Invalid email or password',
           error: 'Authentication failed',
+        });
+      }
+
+      /* Checked only after the password matches, so this can't reveal which emails exist. */
+      if (!user.isActive) {
+        return sendErrorResponse(res, {
+          statusCode: 403,
+          message: 'This account has been deactivated.',
+          error: 'Account deactivated',
         });
       }
 
@@ -235,6 +245,7 @@ class AuthService {
             email: usersSchema.email,
             phone: usersSchema.phone,
             avatar: usersSchema.avatar,
+            isActive: usersSchema.isActive,
           })
           .from(usersSchema)
           .where(eq(usersSchema.id, existingUserId))
@@ -247,12 +258,21 @@ class AuthService {
             email: usersSchema.email,
             phone: usersSchema.phone,
             avatar: usersSchema.avatar,
+            isActive: usersSchema.isActive,
           })
           .from(usersSchema)
           .where(eq(usersSchema.email, email))
           .limit(1);
 
       if (existingUser) {
+        if (!existingUser.isActive) {
+          return sendErrorResponse(res, {
+            statusCode: 403,
+            message: 'This account has been deactivated.',
+            error: 'Account deactivated',
+          });
+        }
+
         if (!identity) {
           await postgresDatabase.db.insert(userIdentitiesSchema).values({
             id: randomUUID(),
@@ -347,7 +367,12 @@ class AuthService {
       const [user] = await postgresDatabase.db
         .select({ id: usersSchema.id })
         .from(usersSchema)
-        .where(eq(usersSchema.email, parsedBody.data.email))
+        .where(
+          and(
+            eq(usersSchema.email, parsedBody.data.email),
+            eq(usersSchema.isActive, true)
+          )
+        )
         .limit(1);
 
       if (!user) {

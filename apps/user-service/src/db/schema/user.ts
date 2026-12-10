@@ -33,7 +33,7 @@ export const usersSchema = pgTable(
     phone: varchar('phone', {
       length: userValidation.phoneNumber.maxLength,
     }),
-    /** Selected ISO 3166-1 alpha-2 country code, e.g. "us" or "ca". */
+    /** Selected ISO 3166-1 alpha-2 country code, e.g. "US" or "CA". */
     phoneCountry: varchar('phone_country', {
       length: userValidation.phoneNumber.countryLength,
     }),

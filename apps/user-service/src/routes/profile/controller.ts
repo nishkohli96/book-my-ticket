@@ -32,4 +32,15 @@ profileRouter.patch(
   }
 );
 
+/**
+ * POST: /api/user/v1/profile/deactivate
+ * Deactivate the authenticated user's account and sign them out everywhere.
+ */
+profileRouter.post(
+  '/deactivate',
+  function deactivateAccount(req: ProfileTypes.GetProfileRequest, res: Response) {
+    return profileService.deactivateAccount(res, req.userId as string);
+  }
+);
+
 export { profileRouter };

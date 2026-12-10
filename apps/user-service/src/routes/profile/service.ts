@@ -1,12 +1,12 @@
 import type { Response } from 'express';
-import { and, eq, ne } from 'drizzle-orm';
+import { and, eq, isNull, ne } from 'drizzle-orm';
 import {
   editProfileSchema,
   type EditProfileFormData,
   type UserProfileDetails
 } from '@book-my-ticket/common';
 import { postgresDatabase } from '@/db';
-import { usersSchema } from '@/db/schema';
+import { usersSchema, userSessionsSchema } from '@/db/schema';
 import { sendSuccessResponse, sendErrorResponse } from '@/utils';
 
 class ProfileService {
@@ -136,6 +136,52 @@ class ProfileService {
         message: 'Profile updated successfully.',
         data: profileDetails,
       });
+    } catch(error) {
+      return sendErrorResponse(res, { error });
+    }
+  }
+
+  /**
+   * Soft-deactivates the account (`isActive = false`, row and bookings kept)
+   * and revokes every session, so refresh fails at once. An access token
+   * already issued stays valid until it expires, since `authenticate` does
+   * no DB lookup.
+   */
+  async deactivateAccount(res: Response, userId: string) {
+    try {
+      const deactivated = await postgresDatabase.db.transaction(async tx => {
+        const [user] = await tx
+          .update(usersSchema)
+          .set({ isActive: false })
+          .where(and(eq(usersSchema.id, userId), eq(usersSchema.isActive, true)))
+          .returning({ id: usersSchema.id });
+
+        if (!user) {
+          return false;
+        }
+
+        await tx
+          .update(userSessionsSchema)
+          .set({ revokedAt: new Date() })
+          .where(
+            and(
+              eq(userSessionsSchema.userId, userId),
+              isNull(userSessionsSchema.revokedAt)
+            )
+          );
+
+        return true;
+      });
+
+      if (!deactivated) {
+        return sendErrorResponse(res, {
+          statusCode: 404,
+          message: 'Account not found or already deactivated',
+          error: 'Account not found',
+        });
+      }
+
+      return sendSuccessResponse(res, { message: 'Account deactivated.' });
     } catch(error) {
       return sendErrorResponse(res, { error });
     }

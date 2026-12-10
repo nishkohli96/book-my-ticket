@@ -9,8 +9,10 @@ export const ENV_CONFIG = Object.freeze({
   }
 });
 
+export const USER_API_VERSION = 'v1';
+
 export const apiServicesUrl = Object.freeze({
-  user: `${ENV_CONFIG.apiUrl}/api/user`,
+  user: `${ENV_CONFIG.apiUrl}/api/user/${USER_API_VERSION}`,
   event: `${ENV_CONFIG.apiUrl}/api/event`,
   booking: `${ENV_CONFIG.apiUrl}/api/booking`
 });

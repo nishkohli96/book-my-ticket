@@ -16,7 +16,7 @@ export const POST = withErrorHandling(async (request: NextRequest) => {
     });
   }
 
-  const response = await fetch(`${apiServicesUrl.user}/login`, {
+  const response = await fetch(`${apiServicesUrl.user}/auth/login`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(parsedBody.data),
