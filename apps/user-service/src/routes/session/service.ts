@@ -93,7 +93,7 @@ class SessionService {
       };
 
       return sendSuccessResponse(res, { statusCode: 201, data: userSession });
-    } catch (error) {
+    } catch(error) {
       return sendErrorResponse(res, { error });
     }
   }
@@ -156,7 +156,7 @@ class SessionService {
       };
 
       return sendSuccessResponse(res, { data: userSession });
-    } catch (error) {
+    } catch(error) {
       return sendErrorResponse(res, { error });
     }
   }
@@ -169,7 +169,7 @@ class SessionService {
         .where(eq(userSessionsSchema.id, sessionId));
 
       return sendSuccessResponse(res, { message: 'Session revoked.' });
-    } catch (error) {
+    } catch(error) {
       return sendErrorResponse(res, { error });
     }
   }

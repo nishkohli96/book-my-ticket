@@ -100,7 +100,7 @@ class AuthService {
         message: 'User successfully registered.',
         data: newUser
       });
-    } catch (error) {
+    } catch(error) {
       return sendErrorResponse(res, { error });
     }
   }
@@ -159,7 +159,7 @@ class AuthService {
         message: 'Login successful.',
         data: loginDetails,
       });
-    } catch (error) {
+    } catch(error) {
       return sendErrorResponse(res, { error });
     }
   }
@@ -303,7 +303,7 @@ class AuthService {
         statusCode: 201,
         data: userDetails,
       });
-    } catch (error) {
+    } catch(error) {
       return sendErrorResponse(res, { error });
     }
   }

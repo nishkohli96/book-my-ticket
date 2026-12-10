@@ -47,7 +47,7 @@ class ProfileService {
         },
       };
       return sendSuccessResponse(res, { data: profileDetails });
-    } catch (error) {
+    } catch(error) {
       return sendErrorResponse(res, { error });
     }
   }
@@ -136,7 +136,7 @@ class ProfileService {
         message: 'Profile updated successfully.',
         data: profileDetails,
       });
-    } catch (error) {
+    } catch(error) {
       return sendErrorResponse(res, { error });
     }
   }

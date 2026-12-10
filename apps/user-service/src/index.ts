@@ -18,7 +18,7 @@ async function bootstrap() {
         `[⚡️ ${env}@${hostName} ⚡️] - Server running on port ${port}`
       );
     });
-  } catch (err) {
+  } catch(err) {
     winstonLogger.error('Error in starting server: ', err);
     process.exit(1);
   }
@@ -28,7 +28,7 @@ async function handleExit(signal: string) {
   winstonLogger.info(`Received ${signal}`);
   try {
     await postgresDatabase.disconnect();
-  } catch (error) {
+  } catch(error) {
     winstonLogger.error('Error while disconnecting from the database:', error);
   } finally {
     process.exit(0);

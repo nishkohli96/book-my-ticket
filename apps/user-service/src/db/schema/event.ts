@@ -49,14 +49,16 @@ export const eventsSchema = pgTable('events', {
 
 export const seatsSchema = pgTable('seats', {
   id: text('id').primaryKey(),
-  eventId: text('event_id').notNull().references(() => eventsSchema.id, {
-    onDelete: 'cascade',
-  }),
+  eventId: text('event_id').notNull()
+    .references(() => eventsSchema.id, {
+      onDelete: 'cascade',
+    }),
   section: varchar('section', { length: 20 }).notNull(),
   row: varchar('row', { length: 5 }).notNull(),
   number: integer('number').notNull(),
   price: numeric('price', { precision: 10, scale: 2 }).notNull(),
-  status: seatStatusEnum('status').notNull().default('available'),
+  status: seatStatusEnum('status').notNull()
+    .default('available'),
 }, table => [
   uniqueIndex('seats_event_section_row_number_unique').on(
     table.eventId,
