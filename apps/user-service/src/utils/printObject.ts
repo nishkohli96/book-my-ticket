@@ -4,7 +4,7 @@
  * Winston doesn't automatically serialize it.
  *
  * JSON.stringify's 2nd and 3rd args:
- * - replacer	(Optional): A function or array to control
+ * - replacer (Optional): A function or array to control
  *   which properties are included in the output. Usually
  *   null if you want to include everything. Specify only
  *   those keys in an array which you want to log.

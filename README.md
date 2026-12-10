@@ -34,7 +34,7 @@ docker compose -f compose.dev.yml up --build
 
 - Each service keeps its tables in its own Postgres schema (`public`, `events`, `bookings`) and never reads another service's tables.
 - `booking-service` changes seat state only through `event-service`'s `/internal/seats/*` routes, which the gateway does not expose.
-- `packages/service-kit` holds the Node-only code the services share (app factory, auth middleware, logger). `packages/common` holds what the web app shares too (types, zod schemas).
+- [`packages/service-kit`](packages/service-kit/README.md) holds the Node-only code the services share (app factory, auth middleware, logger). `packages/common` holds what the web app shares too (types, zod schemas).
 - Each service needs its own `.env` - copy its `.env_sample`. `JWT_SECRET` must be the same in `user-service` and `booking-service`.
 
 ### Database and seed data

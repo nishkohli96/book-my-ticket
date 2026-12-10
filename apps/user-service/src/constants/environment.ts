@@ -22,7 +22,9 @@ export const ENV_CONFIG = Object.freeze({
      * Optional, comma-separated (e.g. "1.1.1.1,8.8.8.8")
      * Resolve the host with these DNS servers instead of the OS.
      */
-    dnsServers: defEnvVariable('POSTGRES_DNS_SERVERS', ''),
+    dnsServers: process.env.POSTGRES_DNS_SERVERS?.trim() ?? '',
+    /** Max connections per instance. Total across instances = replicas x poolSize; keep it under the Neon pooler limit. */
+    poolSize: Number(defEnvVariable('POSTGRES_POOL_SIZE', '10')) || 10,
   }
 });
 

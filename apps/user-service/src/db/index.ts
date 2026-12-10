@@ -12,7 +12,8 @@ const {
   password,
   db: database,
   port,
-  dnsServers
+  dnsServers,
+  poolSize
 } = ENV_CONFIG.postgres;
 
 /**
@@ -24,12 +25,20 @@ const {
  */
 async function resolveConnectionTarget() {
   if (!dnsServers) {
-    return { host, ssl: true as const };
+    return {
+      host,
+      ssl: true
+    };
   }
   const resolver = new Resolver();
   resolver.setServers(dnsServers.split(',').map(server => server.trim()));
   const [ip] = await resolver.resolve4(host);
-  return { host: ip, ssl: { servername: host } };
+  return {
+    host: ip,
+    ssl: {
+      servername: host
+    }
+  };
 }
 
 class PostgresDatabase {
@@ -43,28 +52,50 @@ class PostgresDatabase {
     return this.drizzleDb;
   }
 
+  /**
+   * For Multiple instances, one database, every instance
+   * has its own pool.
+   * Total connections = instances × maxPoolSize
+   */
   async connect() {
-    if (this.pool && this.drizzleDb) {
+    if (this.drizzleDb) {
       return this.drizzleDb;
     }
 
-    this.pool = new Pool({
+    /* Kept local until the check passes, so a failed connect leaves no half-set state or leaked pool. */
+    const pool = new Pool({
       user,
       password,
       database,
       port: Number(port),
+      max: poolSize,
+      /**
+       * Fail instead of waiting forever when the pool is exhausted;
+       * 10s covers a Neon cold start.
+       */
+      connectionTimeoutMillis: 10_000,
+      /* Close connections idle this long; the pool reopens them on demand. */
+      idleTimeoutMillis: 30_000,
       ...(await resolveConnectionTarget()),
     });
 
-    const client = await this.pool.connect();
     try {
-      await client.query('select 1');
-      this.drizzleDb = drizzle({ client: this.pool });
-      winstonLogger.info(`[ ⚡️ ${hostName} ⚡️ ] - Connected to Postgres`);
-      return this.drizzleDb;
-    } finally {
-      client.release();
+      const client = await pool.connect();
+      try {
+        await client.query('select 1');
+      } finally {
+        /* Returns the connection to the pool; it does not close it. */
+        client.release();
+      }
+    } catch(error) {
+      await pool.end();
+      throw error;
     }
+
+    this.pool = pool;
+    this.drizzleDb = drizzle({ client: pool });
+    winstonLogger.info(`[ ⚡️ ${hostName} ⚡️ ] - Connected to Postgres`);
+    return this.drizzleDb;
   }
 
   /** Readiness check: true only if the pool can run a query right now. */
