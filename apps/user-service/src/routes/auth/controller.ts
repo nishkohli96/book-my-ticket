@@ -1,15 +1,17 @@
 import { Router, type Response } from 'express';
+import { loginRateLimiter, signupRateLimiter } from './middleware';
 import authService from './service';
 import type * as AuthTypes from './types';
 
 const authRouter = Router();
 
 /**
- * POST: /api/auth/signup
+ * POST: /api/user/v1/auth/signup
  * Register a new user
  */
 authRouter.post(
   '/signup',
+  signupRateLimiter,
   function signupUser(
     req: AuthTypes.UserSignupRequest,
     res: Response
@@ -19,11 +21,12 @@ authRouter.post(
 );
 
 /**
- * POST: /api/auth/signup
+ * POST: /api/user/v1/auth/signup
  * Login existing user
  */
 authRouter.post(
   '/login',
+  loginRateLimiter,
   function loginUser(
     req: AuthTypes.UserLoginRequest,
     res: Response
@@ -33,7 +36,7 @@ authRouter.post(
 );
 
 /**
- * POST: /api/auth/oauth
+ * POST: /api/user/v1/auth/oauth
  * Find-or-create a user for an OAuth sign-in (Google).
  */
 authRouter.post(

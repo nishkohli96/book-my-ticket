@@ -10,20 +10,20 @@ type RouteInfo = {
 };
 
 function generatePrefix(routeName: string) {
-  return `/api/user/${appConfig.version}${routeName}`;
+  return `/api/user${routeName}`;
 }
 
 const routesList: RouteInfo[] = [
   {
-    path: generatePrefix('/auth'),
+    path: generatePrefix(`/${appConfig.apiV1}/auth`),
     router: authRouter
   },
   {
-    path: generatePrefix('/profile'),
+    path: generatePrefix(`/${appConfig.apiV1}/profile`),
     router: profileRouter
   },
   {
-    path: generatePrefix('/sessions'),
+    path: generatePrefix(`/${appConfig.apiV1}/sessions`),
     router: sessionRouter
   }
 ];

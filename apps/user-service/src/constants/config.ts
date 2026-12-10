@@ -1,3 +1,3 @@
 export const appConfig = Object.freeze({
-  version: 'v1',
+  apiV1: 'v1',
 });
