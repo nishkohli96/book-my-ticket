@@ -13,9 +13,8 @@ import {
 } from '@book-my-ticket/common';
 import { postgresDatabase } from '@/db';
 import { usersSchema, userIdentitiesSchema } from '@/db/schema';
+import { hashPassword, comparePassword } from '@/lib';
 import {
-  hashPassword,
-  comparePassword,
   sendSuccessResponse,
   sendErrorResponse
 } from '@/utils';

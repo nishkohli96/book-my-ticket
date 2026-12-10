@@ -1,5 +1,6 @@
 import type { NextFunction, Request, Response } from 'express';
-import { verifyAccessToken, sendErrorResponse } from '@/utils';
+import { verifyAccessToken } from '@/lib';
+import { sendErrorResponse } from '@/utils';
 
 /**
  * Verifies the `Authorization: Bearer <accessToken>` header against the

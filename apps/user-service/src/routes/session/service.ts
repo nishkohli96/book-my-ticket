@@ -7,11 +7,13 @@ import { ENV_CONFIG } from '@/constants';
 import { postgresDatabase } from '@/db';
 import { userSessionsSchema } from '@/db/schema';
 import {
-  sendSuccessResponse,
-  sendErrorResponse,
   signAccessToken,
   generateRefreshToken,
   hashToken
+} from '@/lib';
+import {
+  sendSuccessResponse,
+  sendErrorResponse,
 } from '@/utils';
 
 type BuildTokenDetails = Omit<UserSession, 'refreshToken'> & {
