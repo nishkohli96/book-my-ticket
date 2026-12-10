@@ -1,5 +1,11 @@
 import { loginSchema, type LoginFormData } from './login';
 import {
+  forgotPasswordSchema,
+  resetPasswordSchema,
+  type ForgotPasswordFormData,
+  type ResetPasswordFormData
+} from './password-reset';
+import {
   userValidation,
   signUpSchema,
   editProfileSchema,
@@ -16,12 +22,16 @@ export {
   editProfileSchema,
   oauthSignInSchema,
   oauthProviders,
-  loginSchema
+  loginSchema,
+  forgotPasswordSchema,
+  resetPasswordSchema
 };
 
 export type {
   SignUpFormData,
   EditProfileFormData,
   OAuthSignInData,
-  LoginFormData
+  LoginFormData,
+  ForgotPasswordFormData,
+  ResetPasswordFormData
 };

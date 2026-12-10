@@ -1,9 +1,11 @@
 import { randomUUID } from 'node:crypto';
 import type { Response } from 'express';
-import { and, eq } from 'drizzle-orm';
+import { and, eq, gt, isNull } from 'drizzle-orm';
 import {
   signUpSchema,
   loginSchema,
+  forgotPasswordSchema,
+  resetPasswordSchema,
   oauthSignInSchema,
   UserIdentityProvider,
   type SignUpFormData,
@@ -12,12 +14,26 @@ import {
   type OAuthUserDetails
 } from '@book-my-ticket/common';
 import { postgresDatabase } from '@/db';
-import { usersSchema, userIdentitiesSchema } from '@/db/schema';
-import { hashPassword, comparePassword } from '@/lib';
+import {
+  usersSchema,
+  userIdentitiesSchema,
+  userSessionsSchema,
+  passwordResetTokensSchema
+} from '@/db/schema';
+import { isProductionEnv } from '@/constants';
+import {
+  hashPassword,
+  comparePassword,
+  generateRefreshToken,
+  hashToken
+} from '@/lib';
+import { winstonLogger } from '@/middleware';
 import {
   sendSuccessResponse,
   sendErrorResponse
 } from '@/utils';
+
+const RESET_TOKEN_TTL_MS = 15 * 60 * 1000;
 
 class AuthService {
   async signupUser(res: Response, body: SignUpFormData) {
@@ -172,6 +188,7 @@ class AuthService {
    *  2. A user with this email already exists via a different provider or
    *     a password - link this new identity to that same user.
    *  3. Neither exists - create both the user and its identity row.
+   *
    * There is no password or phone number at this point for a brand new
    * user - those columns stay null until collected via the edit-profile flow.
    */
@@ -302,6 +319,151 @@ class AuthService {
       return sendSuccessResponse(res, {
         statusCode: 201,
         data: userDetails,
+      });
+    } catch(error) {
+      return sendErrorResponse(res, { error });
+    }
+  }
+  /**
+   * Always answers 200 with the same message, whether or not the email is
+   * registered, so this endpoint can't be used to find out which emails exist.
+   */
+  async forgotPassword(res: Response, body: unknown) {
+    const parsedBody = forgotPasswordSchema.safeParse(body);
+    if (!parsedBody.success) {
+      return sendErrorResponse(res, {
+        statusCode: 400,
+        message: 'Invalid email',
+        error: 'Validation failed',
+        validationErrors: parsedBody.error.issues.map(issue => issue.message),
+      });
+    }
+
+    const genericResponse = () => sendSuccessResponse(res, {
+      message: 'If an account exists for this email, a password reset link has been sent.',
+    });
+
+    try {
+      const [user] = await postgresDatabase.db
+        .select({ id: usersSchema.id })
+        .from(usersSchema)
+        .where(eq(usersSchema.email, parsedBody.data.email))
+        .limit(1);
+
+      if (!user) {
+        return genericResponse();
+      }
+
+      const token = generateRefreshToken();
+      await postgresDatabase.db.transaction(async tx => {
+        /* Only the newest link works: retire any earlier unused ones. */
+        await tx
+          .update(passwordResetTokensSchema)
+          .set({ usedAt: new Date() })
+          .where(
+            and(
+              eq(passwordResetTokensSchema.userId, user.id),
+              isNull(passwordResetTokensSchema.usedAt)
+            )
+          );
+
+        await tx.insert(passwordResetTokensSchema).values({
+          id: randomUUID(),
+          userId: user.id,
+          tokenHash: hashToken(token),
+          expiresAt: new Date(Date.now() + RESET_TOKEN_TTL_MS),
+        });
+      });
+
+      /* shortcut: no mailer yet, so the token is only logged outside production; send it by email before launch. */
+      if (!isProductionEnv) {
+        winstonLogger.info(`Password reset token for user ${user.id}: ${token}`);
+      }
+
+      return genericResponse();
+    } catch(error) {
+      return sendErrorResponse(res, { error });
+    }
+  }
+
+  /**
+   * Redeems a reset token: sets the new password and signs the user out of
+   * every session, so anyone holding an old refresh token is locked out.
+   */
+  async resetPassword(res: Response, body: unknown) {
+    const parsedBody = resetPasswordSchema.safeParse(body);
+    if (!parsedBody.success) {
+      return sendErrorResponse(res, {
+        statusCode: 400,
+        message: 'Invalid reset details',
+        error: 'Validation failed',
+        validationErrors: parsedBody.error.issues.map(issue => issue.message),
+      });
+    }
+
+    const { token, password } = parsedBody.data;
+    const tokenHash = hashToken(token);
+    const invalidTokenResponse = () => sendErrorResponse(res, {
+      statusCode: 400,
+      message: 'This reset link is invalid or has expired.',
+      error: 'Invalid reset token',
+    });
+    const isRedeemable = and(
+      eq(passwordResetTokensSchema.tokenHash, tokenHash),
+      isNull(passwordResetTokensSchema.usedAt),
+      gt(passwordResetTokensSchema.expiresAt, new Date())
+    );
+
+    try {
+      /* Cheap lookup first, so bogus tokens never cost a bcrypt hash. */
+      const [resetToken] = await postgresDatabase.db
+        .select({ id: passwordResetTokensSchema.id })
+        .from(passwordResetTokensSchema)
+        .where(isRedeemable)
+        .limit(1);
+
+      if (!resetToken) {
+        return invalidTokenResponse();
+      }
+
+      const passwordHash = await hashPassword(password);
+
+      const redeemed = await postgresDatabase.db.transaction(async tx => {
+        /* Conditional update claims the token atomically: two concurrent resets can't both win. */
+        const [claimed] = await tx
+          .update(passwordResetTokensSchema)
+          .set({ usedAt: new Date() })
+          .where(isRedeemable)
+          .returning({ userId: passwordResetTokensSchema.userId });
+
+        if (!claimed) {
+          return false;
+        }
+
+        await tx
+          .update(usersSchema)
+          .set({ passwordHash })
+          .where(eq(usersSchema.id, claimed.userId));
+
+        await tx
+          .update(userSessionsSchema)
+          .set({ revokedAt: new Date() })
+          .where(
+            and(
+              eq(userSessionsSchema.userId, claimed.userId),
+              isNull(userSessionsSchema.revokedAt)
+            )
+          );
+
+        return true;
+      });
+
+      if (!redeemed) {
+        return invalidTokenResponse();
+      }
+
+      return sendSuccessResponse(res, {
+        message: 'Password has been reset. Please log in with your new password.',
       });
     } catch(error) {
       return sendErrorResponse(res, { error });

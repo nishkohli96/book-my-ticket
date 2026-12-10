@@ -1,5 +1,10 @@
 import { Router, type Response } from 'express';
-import { loginRateLimiter, signupRateLimiter } from './middleware';
+import {
+  loginRateLimiter,
+  signupRateLimiter,
+  forgotPasswordRateLimiter,
+  resetPasswordRateLimiter
+} from './middleware';
 import authService from './service';
 import type * as AuthTypes from './types';
 
@@ -46,6 +51,36 @@ authRouter.post(
     res: Response
   ) {
     return authService.findOrCreateOAuthUser(res, req.body);
+  }
+);
+
+/**
+ * POST: /api/user/v1/auth/forgot-password
+ * Email a single-use reset link (always 200, to avoid revealing registered emails).
+ */
+authRouter.post(
+  '/forgot-password',
+  forgotPasswordRateLimiter,
+  function forgotPassword(
+    req: AuthTypes.ForgotPasswordRequest,
+    res: Response
+  ) {
+    return authService.forgotPassword(res, req.body);
+  }
+);
+
+/**
+ * POST: /api/user/v1/auth/reset-password
+ * Redeem a reset token, set the new password and revoke all sessions.
+ */
+authRouter.post(
+  '/reset-password',
+  resetPasswordRateLimiter,
+  function resetPassword(
+    req: AuthTypes.ResetPasswordRequest,
+    res: Response
+  ) {
+    return authService.resetPassword(res, req.body);
   }
 );
 
