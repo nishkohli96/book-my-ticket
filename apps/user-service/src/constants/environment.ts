@@ -18,6 +18,8 @@ export const ENV_CONFIG = Object.freeze({
     host: defEnvVariable('POSTGRES_HOSTNAME', 'localhost'),
     port: defEnvVariable('POSTGRES_PORT', '5432'),
     db: defEnvVariable('POSTGRES_DB', 'postgres'),
+    /** Optional, comma-separated (e.g. "1.1.1.1,8.8.8.8"): resolve the host with these DNS servers instead of the OS. */
+    dnsServers: defEnvVariable('POSTGRES_DNS_SERVERS', ''),
   }
 });
 

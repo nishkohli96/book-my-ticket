@@ -1,4 +1,5 @@
 import os from 'os';
+import { Resolver } from 'node:dns/promises';
 import { Pool } from 'pg';
 import { drizzle, type NodePgDatabase } from 'drizzle-orm/node-postgres';
 import { ENV_CONFIG } from '@/constants';
@@ -10,8 +11,26 @@ const {
   host,
   password,
   db: database,
-  port
+  port,
+  dnsServers
 } = ENV_CONFIG.postgres;
+
+/**
+ * Some networks' DNS (e.g. ISP routers) can't resolve *.neon.tech. With
+ * POSTGRES_DNS_SERVERS set, look the host up through those servers and
+ * connect to the IP, keeping the hostname as TLS SNI - Neon routes to the
+ * right endpoint by SNI. Unset (production): normal OS lookup.
+ * shortcut: IP is resolved once at startup; fine for dev, restart if Neon's IP changes.
+ */
+async function resolveConnectionTarget() {
+  if (!dnsServers) {
+    return { host, ssl: true as const };
+  }
+  const resolver = new Resolver();
+  resolver.setServers(dnsServers.split(',').map(server => server.trim()));
+  const [ip] = await resolver.resolve4(host);
+  return { host: ip, ssl: { servername: host } };
+}
 
 class PostgresDatabase {
   private pool: Pool | null = null;
@@ -31,11 +50,10 @@ class PostgresDatabase {
 
     this.pool = new Pool({
       user,
-      host,
       password,
       database,
       port: Number(port),
-      ssl: true
+      ...(await resolveConnectionTarget()),
     });
 
     const client = await this.pool.connect();
