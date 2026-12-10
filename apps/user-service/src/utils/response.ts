@@ -1,4 +1,5 @@
 import type { Response } from 'express';
+import { levelForStatus } from '@book-my-ticket/service-kit';
 import { isProductionEnv } from '@/constants';
 import { winstonLogger } from '@/middleware';
 import { type SuccessResponseOptions, type ErrorResponseOptions } from '@/types';
@@ -42,7 +43,9 @@ export function sendErrorResponse(
 ) {
   const errorMessage = stringifyError(error);
 
-  winstonLogger.error(`⚠ ERROR - ${errorMessage}`);
+  const requestId = typeof res.locals.requestId === 'string' ? `[${res.locals.requestId}] ` : '';
+  /* 4xx is the client's fault: warn, so scanner 404s don't flood the error log. */
+  winstonLogger.log(levelForStatus(statusCode), `${requestId}⚠ ERROR - ${errorMessage}`);
   return res.status(statusCode).json({
     success: false,
     status: statusCode,

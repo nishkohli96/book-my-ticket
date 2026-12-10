@@ -17,16 +17,18 @@ RUN npm i -g pnpm@${PNPM_VERSION}
 COPY pnpm-workspace.yaml package.json pnpm-lock.yaml ./
 COPY apps/user-service/package.json apps/user-service/package.json
 COPY packages/common/package.json packages/common/package.json
+COPY packages/service-kit/package.json packages/service-kit/package.json
 
 RUN pnpm install --frozen-lockfile --filter @book-my-ticket/user-service...
 
 # Copy the rest of the source
 COPY apps/user-service apps/user-service
 COPY packages/common packages/common
+COPY packages/service-kit packages/service-kit
 
 # @book-my-ticket/common resolves through its built dist/ (see exports in
 # its package.json), so it must be built before the service's own tsc run.
-RUN pnpm --filter @book-my-ticket/common run lib:build
+RUN pnpm --filter @book-my-ticket/common --filter @book-my-ticket/service-kit run lib:build
 RUN pnpm --filter @book-my-ticket/user-service run build
 
 # === Final Image (Production) ===
@@ -43,10 +45,12 @@ RUN npm i -g pnpm@${PNPM_VERSION} pm2
 COPY pnpm-workspace.yaml package.json pnpm-lock.yaml ./
 COPY apps/user-service/package.json apps/user-service/package.json
 COPY packages/common/package.json packages/common/package.json
+COPY packages/service-kit/package.json packages/service-kit/package.json
 
 RUN pnpm install --frozen-lockfile --prod --filter @book-my-ticket/user-service...
 
 COPY --from=builder /app/packages/common/dist packages/common/dist
+COPY --from=builder /app/packages/service-kit/dist packages/service-kit/dist
 COPY --from=builder /app/apps/user-service/dist apps/user-service/dist
 COPY --from=builder /app/apps/user-service/ecosystem.config.js apps/user-service/ecosystem.config.js
 

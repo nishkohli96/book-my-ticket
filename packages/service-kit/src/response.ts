@@ -1,5 +1,5 @@
 import type { Response } from 'express';
-import { logger } from './logger';
+import { levelForStatus, logger } from './logger';
 
 export type SuccessResponseOptions = {
   statusCode?: number;
@@ -44,7 +44,8 @@ export function sendErrorResponse(
   }: ErrorResponseOptions
 ) {
   const errorMessage = stringifyError(error);
-  logger.error(`⚠ ERROR - ${errorMessage}`);
+  const requestId = typeof res.locals.requestId === 'string' ? `[${res.locals.requestId}] ` : '';
+  logger.log(levelForStatus(statusCode), `${requestId}⚠ ERROR - ${errorMessage}`);
   return res.status(statusCode).json({
     success: false,
     status: statusCode,
