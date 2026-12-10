@@ -25,7 +25,12 @@ type CreateAppOptions = {
 };
 
 /** Express app with the middleware, health route, 404 and error handler every service shares. */
-export function createApp({ basePath, routes, corsOrigin, readinessCheck }: CreateAppOptions): Express {
+export function createApp({
+  basePath,
+  routes,
+  corsOrigin,
+  readinessCheck
+}: CreateAppOptions): Express {
   const app = express();
 
   /* Behind Traefik: trust one proxy hop so req.ip / req.protocol reflect the client. */

@@ -2,7 +2,10 @@ import type { Response } from 'express';
 import { levelForStatus } from '@book-my-ticket/service-kit';
 import { isProductionEnv } from '@/constants';
 import { winstonLogger } from '@/middleware';
-import { type SuccessResponseOptions, type ErrorResponseOptions } from '@/types';
+import {
+  type SuccessResponseOptions,
+  type ErrorResponseOptions
+} from '@/types';
 import { printObject } from './printObject';
 
 export function sendSuccessResponse(
