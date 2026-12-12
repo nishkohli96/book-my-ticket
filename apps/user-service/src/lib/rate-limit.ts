@@ -1,24 +1,31 @@
 import rateLimit, { type Options } from 'express-rate-limit';
+import { RedisStore, type RedisReply } from 'rate-limit-redis';
+import { redis } from '@/db/redis';
 import { sendErrorResponse } from '@/utils';
 
 type RateLimiterOptions = Partial<
   Pick<Options, 'keyGenerator' | 'skipSuccessfulRequests'>
 >
 & Pick<Options, 'windowMs' | 'limit'> & {
-  /* Unique per limiter: becomes the Redis key prefix (`rl:<name>:`) once a shared store is added. */
+  /* Unique per limiter: it is the Redis key prefix (`rl:<name>:`). */
   name: string;
   message: string;
 };
 
 /**
- * Every limiter goes through here, so moving to Redis is a one-line change:
- *   store: new RedisStore({ sendCommand: (...args) => redis.sendCommand(args), prefix: `rl:${name}:` })
- * (rate-limit-redis). Each limiter needs its own store instance, hence the per-limiter prefix.
- * shortcut: in-memory store is per instance; add the Redis store once user-service runs >1 replica.
+ * Counts live in Redis, so limits hold across replicas and restarts. Each
+ * limiter needs its own store instance, hence the per-limiter prefix.
+ * If Redis is down, requests are let through (`passOnStoreError`) rather than
+ * blocking every login; the limits are off until it is back.
  */
 export function createRateLimiter({ name, message, ...options }: RateLimiterOptions) {
   return rateLimit({
     ...options,
+    store: new RedisStore({
+      sendCommand: (command, ...args) => redis.call(command, ...args) as Promise<RedisReply>,
+      prefix: `rl:${name}:`,
+    }),
+    passOnStoreError: true,
     standardHeaders: 'draft-8',
     legacyHeaders: false,
     handler: (_req, res) => sendErrorResponse(res, {

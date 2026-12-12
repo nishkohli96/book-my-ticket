@@ -25,7 +25,7 @@ export const loginRateLimiter = createRateLimiter({
 });
 
 /**
- * One shared bucket per instance: a ceiling that keeps bcrypt hashing and Neon
+ * One shared bucket across all instances: a ceiling that keeps bcrypt hashing and Neon
  * inserts from being flooded. It is not per client: until the BFF forwards the
  * client IP, every signup arrives from the same address.
  */
@@ -50,7 +50,7 @@ export const forgotPasswordRateLimiter = createRateLimiter({
 });
 
 /**
- * Keyed by the token's hash (never the raw token, which would end up in Redis later).
+ * Keyed by the token's hash (never the raw token, which would end up in Redis).
  * Tokens are 384-bit random, so this is not brute-force protection - it stops a
  * single link being hammered. Bogus tokens fail on one indexed lookup before any bcrypt work.
  */

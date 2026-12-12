@@ -17,7 +17,6 @@ import { postgresDatabase } from '@/db';
 import {
   usersSchema,
   userIdentitiesSchema,
-  userSessionsSchema,
   passwordResetTokensSchema
 } from '@/db/schema';
 import { isProductionEnv } from '@/constants';
@@ -25,7 +24,8 @@ import {
   hashPassword,
   comparePassword,
   generateRefreshToken,
-  hashToken
+  hashToken,
+  sessionStore
 } from '@/lib';
 import { winstonLogger } from '@/middleware';
 import {
@@ -462,7 +462,7 @@ class AuthService {
           .returning({ userId: passwordResetTokensSchema.userId });
 
         if (!claimed) {
-          return false;
+          return null;
         }
 
         await tx
@@ -470,22 +470,15 @@ class AuthService {
           .set({ passwordHash })
           .where(eq(usersSchema.id, claimed.userId));
 
-        await tx
-          .update(userSessionsSchema)
-          .set({ revokedAt: new Date() })
-          .where(
-            and(
-              eq(userSessionsSchema.userId, claimed.userId),
-              isNull(userSessionsSchema.revokedAt)
-            )
-          );
-
-        return true;
+        return claimed.userId;
       });
 
       if (!redeemed) {
         return invalidTokenResponse();
       }
+
+      /* shortcut: runs after the DB commit, so a Redis outage here leaves old sessions alive until they expire; add an outbox/retry if that matters. */
+      await sessionStore.revokeAllForUser(redeemed);
 
       return sendSuccessResponse(res, {
         message: 'Password has been reset. Please log in with your new password.',

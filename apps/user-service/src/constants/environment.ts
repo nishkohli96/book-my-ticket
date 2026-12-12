@@ -12,6 +12,12 @@ export const ENV_CONFIG = Object.freeze({
     /** How long an unused refresh token stays valid. */
     refreshTokenExpiryDays: Number(defEnvVariable('JWT_REFRESH_TOKEN_EXPIRY_DAYS', '30')),
   },
+  /** Max signed-in devices per user; the oldest session is dropped when a new one exceeds it. */
+  maxSessionsPerUser: Number(defEnvVariable('MAX_SESSIONS_PER_USER', '3')) || 3,
+  /** Use `rediss://` (TLS) for a hosted Redis. */
+  redis: {
+    url: defEnvVariable('REDIS_URL', 'redis://localhost:6379'),
+  },
   postgres: {
     user: defEnvVariable('POSTGRES_USERNAME', 'postgres'),
     password: defEnvVariable('POSTGRES_PASSWORD', 'postgres'),

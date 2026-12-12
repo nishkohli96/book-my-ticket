@@ -10,34 +10,45 @@ services:
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock:ro
 
-  web:
-    build:
-      context: .
-      dockerfile: apps/web/Dockerfile.dev
-    ports:
-      - '3000:3000'
-    env_file:
-      - apps/web/.env
-    environment:
-      - GATEWAY_URL=http://traefik
-      # Bind-mounted node_modules triggers pnpm's dependency-state check
-      # on every `pnpm dev`; without a TTY it can't prompt to confirm a
-      # purge and aborts. CI=true makes pnpm skip that prompt.
-      - CI=true
-    depends_on:
-      - user-service
-      - event-service
-      - booking-service
+  # web:
+  #   build:
+  #     context: .
+  #     dockerfile: apps/web/Dockerfile.dev
+  #   ports:
+  #     - '3000:3000'
+  #   env_file:
+  #     - apps/web/.env
+  #   environment:
+  #     - GATEWAY_URL=http://traefik
+  #     # Bind-mounted node_modules triggers pnpm's dependency-state check
+  #     # on every `pnpm dev`; without a TTY it can't prompt to confirm a
+  #     # purge and aborts. CI=true makes pnpm skip that prompt.
+  #     - CI=true
+  #   depends_on:
+  #     - user-service
+  #     # - event-service
+  #     # - booking-service
+  #   volumes:
+  #     # Bind-mount source for live reload; anonymous volumes on
+  #     # node_modules/dist so the image's Linux-built deps and build
+  #     # output aren't clobbered by the host mount.
+  #     - .:/app
+  #     - /app/node_modules
+  #     - /app/apps/web/node_modules
+  #     - /app/apps/web/.next
+  #     - /app/packages/common/node_modules
+  #     - /app/packages/common/dist
+
+  redis:
+    image: redis:7-alpine
+    command: ['redis-server', '--appendonly', 'yes']
     volumes:
-      # Bind-mount source for live reload; anonymous volumes on
-      # node_modules/dist so the image's Linux-built deps and build
-      # output aren't clobbered by the host mount.
-      - .:/app
-      - /app/node_modules
-      - /app/apps/web/node_modules
-      - /app/apps/web/.next
-      - /app/packages/common/node_modules
-      - /app/packages/common/dist
+      - redis-data:/data
+    healthcheck:
+      test: ['CMD', 'redis-cli', 'ping']
+      interval: 10s
+      timeout: 3s
+      retries: 5
 
   user-service:
     build:
@@ -45,12 +56,16 @@ services:
       dockerfile: apps/user-service/Dockerfile.dev
     env_file:
       - apps/user-service/.env
+    depends_on:
+      redis:
+        condition: service_healthy
     labels:
       - 'traefik.enable=true'
       - 'traefik.http.routers.user-service.rule=PathPrefix(`/api/user`)'
       - 'traefik.http.services.user-service.loadbalancer.server.port=8001'
     environment:
       - CI=true
+      - REDIS_URL=redis://redis:6379
     volumes:
       - .:/app
       - /app/node_modules
@@ -59,49 +74,52 @@ services:
       - /app/packages/common/node_modules
       - /app/packages/common/dist
 
-  event-service:
-    build:
-      context: .
-      dockerfile: apps/event-service/Dockerfile.dev
-    env_file:
-      - apps/event-service/.env
-    labels:
-      - 'traefik.enable=true'
-      - 'traefik.http.routers.event-service.rule=PathPrefix(`/api/event`)'
-      - 'traefik.http.services.event-service.loadbalancer.server.port=8002'
-    environment:
-      - CI=true
-    volumes:
-      - .:/app
-      - /app/node_modules
-      - /app/apps/event-service/node_modules
-      - /app/apps/event-service/dist
-      - /app/packages/common/node_modules
-      - /app/packages/common/dist
-      - /app/packages/service-kit/node_modules
-      - /app/packages/service-kit/dist
+  # event-service:
+  #   build:
+  #     context: .
+  #     dockerfile: apps/event-service/Dockerfile.dev
+  #   env_file:
+  #     - apps/event-service/.env
+  #   labels:
+  #     - 'traefik.enable=true'
+  #     - 'traefik.http.routers.event-service.rule=PathPrefix(`/api/event`)'
+  #     - 'traefik.http.services.event-service.loadbalancer.server.port=8002'
+  #   environment:
+  #     - CI=true
+  #   volumes:
+  #     - .:/app
+  #     - /app/node_modules
+  #     - /app/apps/event-service/node_modules
+  #     - /app/apps/event-service/dist
+  #     - /app/packages/common/node_modules
+  #     - /app/packages/common/dist
+  #     - /app/packages/service-kit/node_modules
+  #     - /app/packages/service-kit/dist
 
-  booking-service:
-    build:
-      context: .
-      dockerfile: apps/booking-service/Dockerfile.dev
-    env_file:
-      - apps/booking-service/.env
-    labels:
-      - 'traefik.enable=true'
-      - 'traefik.http.routers.booking-service.rule=PathPrefix(`/api/booking`)'
-      - 'traefik.http.services.booking-service.loadbalancer.server.port=8003'
-    environment:
-      - CI=true
-      - EVENT_SERVICE_URL=http://event-service:8002
-    depends_on:
-      - event-service
-    volumes:
-      - .:/app
-      - /app/node_modules
-      - /app/apps/booking-service/node_modules
-      - /app/apps/booking-service/dist
-      - /app/packages/common/node_modules
-      - /app/packages/common/dist
-      - /app/packages/service-kit/node_modules
-      - /app/packages/service-kit/dist
+  # booking-service:
+  #   build:
+  #     context: .
+  #     dockerfile: apps/booking-service/Dockerfile.dev
+  #   env_file:
+  #     - apps/booking-service/.env
+  #   labels:
+  #     - 'traefik.enable=true'
+  #     - 'traefik.http.routers.booking-service.rule=PathPrefix(`/api/booking`)'
+  #     - 'traefik.http.services.booking-service.loadbalancer.server.port=8003'
+  #   environment:
+  #     - CI=true
+  #     - EVENT_SERVICE_URL=http://event-service:8002
+  #   depends_on:
+  #     - event-service
+  #   volumes:
+  #     - .:/app
+  #     - /app/node_modules
+  #     - /app/apps/booking-service/node_modules
+  #     - /app/apps/booking-service/dist
+  #     - /app/packages/common/node_modules
+  #     - /app/packages/common/dist
+  #     - /app/packages/service-kit/node_modules
+  #     - /app/packages/service-kit/dist
+
+volumes:
+  redis-data:

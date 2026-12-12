@@ -31,8 +31,8 @@ export const phoneValueSchema = z
   .object({
     /** Full E.164-style phone value with dial code, e.g. "+15551234567". */
     phone: z.string(),
-    /** Selected ISO 3166-1 alpha-2 country code, e.g. "us" or "ca". */
-    country: z.string(),
+    /** Selected ISO 3166-1 alpha-2 country code, e.g. "US" or "CA". */
+    country: z.string().toUpperCase(),
     /** Country calling code without the "+" prefix, e.g. "1". */
     dialCode: z.string(),
     /** National significant number with the dial code stripped. */

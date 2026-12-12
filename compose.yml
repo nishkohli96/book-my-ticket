@@ -31,12 +31,30 @@ services:
       - event-service
       - booking-service
 
+  # User sessions and rate-limit counters. AOF keeps sessions across a restart.
+  redis:
+    image: redis:7-alpine
+    command: ['redis-server', '--appendonly', 'yes']
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ['CMD', 'redis-cli', 'ping']
+      interval: 10s
+      timeout: 3s
+      retries: 5
+
   user-service:
     build:
       context: .
       dockerfile: apps/user-service/Dockerfile
     env_file:
       - apps/user-service/.env
+    environment:
+      # Overrides .env's localhost value - inside this network, Redis is reached by service name.
+      - REDIS_URL=redis://redis:6379
+    depends_on:
+      redis:
+        condition: service_healthy
     labels:
       - 'traefik.enable=true'
       # Each service owns one public prefix; the gateway forwards nothing else.
@@ -80,3 +98,6 @@ services:
       - 'traefik.enable=true'
       - 'traefik.http.routers.booking-service.rule=PathPrefix(`/api/booking`)'
       - 'traefik.http.services.booking-service.loadbalancer.server.port=8003'
+
+volumes:
+  redis-data:

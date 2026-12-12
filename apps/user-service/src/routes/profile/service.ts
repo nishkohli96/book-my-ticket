@@ -1,12 +1,13 @@
 import type { Response } from 'express';
-import { and, eq, isNull, ne } from 'drizzle-orm';
+import { and, eq, ne } from 'drizzle-orm';
 import {
   editProfileSchema,
   type EditProfileFormData,
   type UserProfileDetails
 } from '@book-my-ticket/common';
 import { postgresDatabase } from '@/db';
-import { usersSchema, userSessionsSchema } from '@/db/schema';
+import { usersSchema } from '@/db/schema';
+import { sessionStore } from '@/lib';
 import { sendSuccessResponse, sendErrorResponse } from '@/utils';
 
 class ProfileService {
@@ -149,29 +150,11 @@ class ProfileService {
    */
   async deactivateAccount(res: Response, userId: string) {
     try {
-      const deactivated = await postgresDatabase.db.transaction(async tx => {
-        const [user] = await tx
-          .update(usersSchema)
-          .set({ isActive: false })
-          .where(and(eq(usersSchema.id, userId), eq(usersSchema.isActive, true)))
-          .returning({ id: usersSchema.id });
-
-        if (!user) {
-          return false;
-        }
-
-        await tx
-          .update(userSessionsSchema)
-          .set({ revokedAt: new Date() })
-          .where(
-            and(
-              eq(userSessionsSchema.userId, userId),
-              isNull(userSessionsSchema.revokedAt)
-            )
-          );
-
-        return true;
-      });
+      const [deactivated] = await postgresDatabase.db
+        .update(usersSchema)
+        .set({ isActive: false })
+        .where(and(eq(usersSchema.id, userId), eq(usersSchema.isActive, true)))
+        .returning({ id: usersSchema.id });
 
       if (!deactivated) {
         return sendErrorResponse(res, {
@@ -180,6 +163,8 @@ class ProfileService {
           error: 'Account not found',
         });
       }
+
+      await sessionStore.revokeAllForUser(userId);
 
       return sendSuccessResponse(res, { message: 'Account deactivated.' });
     } catch(error) {
