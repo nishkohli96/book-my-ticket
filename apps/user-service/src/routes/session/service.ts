@@ -1,10 +1,14 @@
 import { randomUUID } from 'node:crypto';
 import type { Response } from 'express';
+import { eq } from 'drizzle-orm';
 import jwt from 'jsonwebtoken';
 import type { UserSession } from '@book-my-ticket/common';
+import { postgresDatabase } from '@/db';
+import { usersSchema } from '@/db/schema';
 import {
   signAccessToken,
   generateRefreshToken,
+  nextRefreshToken,
   hashToken,
   sessionStore
 } from '@/lib';
@@ -35,14 +39,45 @@ function buildTokenPair(
   };
 }
 
+/* Bodies are untyped JSON; an `undefined` here would otherwise reach Redis as a key part. */
+function isNonEmptyString(value: unknown, maxLength = 256): value is string {
+  return typeof value === 'string' && value.length > 0 && value.length <= maxLength;
+}
+
+function badRequest(res: Response, message: string) {
+  return sendErrorResponse(res, { statusCode: 400, message, error: 'Validation failed' });
+}
+
 class SessionService {
   /**
    * One session per signed-in device, up to `MAX_SESSIONS_PER_USER` (3). A
    * fourth sign-in drops the user's oldest session, whose next refresh fails.
-   * Sessions live in Redis (see session-store).
+   * Sessions live in Redis (see session-store). Only the web server calls
+   * this (see `requireInternalSecret`), after it has verified the sign-in.
    */
-  async createSession(res: Response, userId: string) {
+  async createSession(res: Response, userId: unknown) {
+    if (!isNonEmptyString(userId)) {
+      return badRequest(res, 'userId is required');
+    }
+
     try {
+      const [user] = await postgresDatabase.db
+        .select({ isActive: usersSchema.isActive })
+        .from(usersSchema)
+        .where(eq(usersSchema.id, userId))
+        .limit(1);
+
+      if (!user) {
+        return sendErrorResponse(res, { statusCode: 404, message: 'User not found', error: 'Not found' });
+      }
+      if (!user.isActive) {
+        return sendErrorResponse(res, {
+          statusCode: 403,
+          message: 'This account has been deactivated.',
+          error: 'Account deactivated',
+        });
+      }
+
       const tokens = buildTokenPair(userId, randomUUID());
       await sessionStore.create(userId, tokens.sessionId, tokens.refreshTokenHash);
 
@@ -60,14 +95,21 @@ class SessionService {
   }
 
   /**
-   * Rotation: a used refresh token is immediately replaced by a new one on
-   * every refresh, alongside a fresh access token. Limits how long a leaked
-   * refresh token stays useful, and a reused (already-rotated) token matches
-   * nothing. The session keeps its id, so the device keeps its slot.
+   * Rotation: a used refresh token is replaced by a new one on every refresh,
+   * alongside a fresh access token. Limits how long a leaked refresh token
+   * stays useful. The new token is derived from the old one (`nextRefreshToken`),
+   * so a retried or parallel refresh within the grace period gets the same
+   * pair instead of failing and signing the user out; after the grace period
+   * the old token matches nothing. The session keeps its id (and its slot),
+   * and dies at its maximum age however often it is refreshed.
    */
-  async refreshSession(res: Response, refreshToken: string) {
+  async refreshSession(res: Response, refreshToken: unknown) {
+    if (!isNonEmptyString(refreshToken)) {
+      return badRequest(res, 'refreshToken is required');
+    }
+
     try {
-      const newRefreshToken = generateRefreshToken();
+      const newRefreshToken = nextRefreshToken(refreshToken);
       const session = await sessionStore.rotate(hashToken(refreshToken), hashToken(newRefreshToken));
 
       if (!session) {
@@ -93,7 +135,11 @@ class SessionService {
     }
   }
 
-  async revokeSession(res: Response, sessionId: string) {
+  async revokeSession(res: Response, sessionId: unknown) {
+    if (!isNonEmptyString(sessionId)) {
+      return badRequest(res, 'Session id is required');
+    }
+
     try {
       await sessionStore.revoke(sessionId);
 

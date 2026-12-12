@@ -21,6 +21,12 @@ import {
 } from '@book-my-ticket/common';
 import { ENV_CONFIG, apiServicesUrl } from '@/constants/environment';
 
+/* The user-service session routes only accept calls that carry the shared secret. */
+const internalHeaders = {
+  'Content-Type': 'application/json',
+  'x-internal-secret': ENV_CONFIG.internalApiSecret
+};
+
 export const { handlers, auth, signIn, signOut } = NextAuth({
   providers: [
     GoogleProvider({
@@ -95,16 +101,18 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
       }
 
       /**
-       * Single-active-session enforcement: every sign-in (any provider)
-       * revokes the user's prior session and mints a fresh access +
-       * refresh token pair. The access token is what BFF routes send to
+       * Every sign-in (any provider) creates a session for this device and
+       * mints a fresh access + refresh token pair; user-service keeps up to
+       * 3 devices per user and drops the oldest beyond that. The session
+       * routes accept only this server (shared secret). The access token is
+       * what BFF routes send to
        * user-service as `Authorization: Bearer` - the refresh token is
        * only ever used here in `jwt` below to get a new pair once the
        * access token expires.
        */
       const sessionResponse = await fetch(`${apiServicesUrl.user}/sessions`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: internalHeaders,
         body: JSON.stringify({ userId: user.id })
       });
       if (!sessionResponse.ok) {
@@ -131,7 +139,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
       } else if (Date.now() >= (token.accessTokenExpiresAt as number)) {
         const response = await fetch(`${apiServicesUrl.user}/sessions/refresh`, {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers: internalHeaders,
           body: JSON.stringify({ refreshToken: token.refreshToken })
         });
         if (!response.ok) {
@@ -168,7 +176,10 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
       if (!sessionId) {
         return;
       }
-      await fetch(`${apiServicesUrl.user}/sessions/${sessionId as string}`, { method: 'DELETE' });
+      await fetch(`${apiServicesUrl.user}/sessions/${sessionId as string}`, {
+        method: 'DELETE',
+        headers: internalHeaders
+      });
     }
   }
 });

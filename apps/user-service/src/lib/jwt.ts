@@ -1,4 +1,4 @@
-import { randomBytes, createHash } from 'node:crypto';
+import { randomBytes, createHash, createHmac } from 'node:crypto';
 import jwt from 'jsonwebtoken';
 import { ENV_CONFIG } from '@/constants';
 
@@ -24,6 +24,17 @@ export function verifyAccessToken(token: string): AccessTokenPayload | null {
 /** High-entropy opaque token - not a JWT, just a random secret to look up in the sessions table. */
 export function generateRefreshToken(): string {
   return randomBytes(48).toString('base64url');
+}
+
+/**
+ * The refresh token that replaces `previous` on rotation. Derived, not random:
+ * a retried or parallel refresh with the same old token gets the same new
+ * token instead of invalidating the first one. Needs the server secret, so an
+ * old token alone can't be used to guess the current one.
+ */
+export function nextRefreshToken(previous: string): string {
+  return createHmac('sha256', ENV_CONFIG.jwt.secret).update(`refresh:${previous}`)
+    .digest('base64url');
 }
 
 /**

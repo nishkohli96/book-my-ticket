@@ -144,9 +144,8 @@ class ProfileService {
 
   /**
    * Soft-deactivates the account (`isActive = false`, row and bookings kept)
-   * and revokes every session, so refresh fails at once. An access token
-   * already issued stays valid until it expires, since `authenticate` does
-   * no DB lookup.
+   * and revokes every session; `authenticate` checks the session on each
+   * request, so access tokens already issued stop working at once too.
    */
   async deactivateAccount(res: Response, userId: string) {
     try {
