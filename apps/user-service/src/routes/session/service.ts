@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { isIP } from 'node:net';
 import type { Response } from 'express';
 import { eq } from 'drizzle-orm';
 import jwt from 'jsonwebtoken';
@@ -12,6 +13,7 @@ import {
   hashToken,
   sessionStore
 } from '@/lib';
+import type { SessionDeviceInfo } from '@/types';
 import {
   sendSuccessResponse,
   sendErrorResponse,
@@ -44,6 +46,23 @@ function isNonEmptyString(value: unknown, maxLength = 256): value is string {
   return typeof value === 'string' && value.length > 0 && value.length <= maxLength;
 }
 
+/* Optional metadata: a bad value is dropped, never a reason to refuse the sign-in. */
+function optionalString(value: unknown, maxLength: number) {
+  return isNonEmptyString(value, maxLength) ? value : null;
+}
+
+function toDeviceInfo(body: Record<string, unknown>, requestId: unknown): SessionDeviceInfo {
+  const ip = typeof body.ipAddress === 'string' ? body.ipAddress.trim() : '';
+  return {
+    deviceId: optionalString(body.deviceId, 128),
+    deviceName: optionalString(body.deviceName, 150),
+    deviceType: optionalString(body.deviceType, 30),
+    ipAddress: isIP(ip) ? ip : null,
+    userAgent: optionalString(body.userAgent, 1024),
+    requestId: optionalString(requestId, 64),
+  };
+}
+
 function badRequest(res: Response, message: string) {
   return sendErrorResponse(res, { statusCode: 400, message, error: 'Validation failed' });
 }
@@ -55,7 +74,7 @@ class SessionService {
    * Sessions live in Redis (see session-store). Only the web server calls
    * this (see `requireInternalSecret`), after it has verified the sign-in.
    */
-  async createSession(res: Response, userId: unknown) {
+  async createSession(res: Response, userId: unknown, device: Record<string, unknown> = {}) {
     if (!isNonEmptyString(userId)) {
       return badRequest(res, 'userId is required');
     }
@@ -79,7 +98,12 @@ class SessionService {
       }
 
       const tokens = buildTokenPair(userId, randomUUID());
-      await sessionStore.create(userId, tokens.sessionId, tokens.refreshTokenHash);
+      await sessionStore.create(
+        userId,
+        tokens.sessionId,
+        tokens.refreshTokenHash,
+        toDeviceInfo(device, res.locals.requestId)
+      );
 
       const userSession: UserSession = {
         sessionId: tokens.sessionId,

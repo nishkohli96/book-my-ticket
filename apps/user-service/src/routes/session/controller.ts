@@ -27,7 +27,8 @@ sessionRouter.post(
     req: SessionTypes.CreateSessionRequest,
     res: Response
   ) {
-    return sessionService.createSession(res, req.body.userId);
+    const { userId, ...device } = req.body;
+    return sessionService.createSession(res, userId, device);
   }
 );
 

@@ -11,6 +11,7 @@
  * and only when you call the provider as a bare reference, not invoked with config.
  */
 
+import { headers } from 'next/headers';
 import NextAuth from 'next-auth';
 import GoogleProvider from 'next-auth/providers/google';
 import Credentials from 'next-auth/providers/credentials';
@@ -110,10 +111,17 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
        * only ever used here in `jwt` below to get a new pair once the
        * access token expires.
        */
+      const requestHeaders = await headers();
       const sessionResponse = await fetch(`${apiServicesUrl.user}/sessions`, {
         method: 'POST',
         headers: internalHeaders,
-        body: JSON.stringify({ userId: user.id })
+        body: JSON.stringify({
+          userId: user.id,
+          /* Device details for the user's session list; user-service drops invalid values. */
+          userAgent: requestHeaders.get('user-agent'),
+          /* shortcut: trusts the proxy in front of web (Traefik sets x-real-ip); spoofable if web is reachable directly. */
+          ipAddress: requestHeaders.get('x-real-ip') ?? requestHeaders.get('x-forwarded-for')?.split(',')[0]?.trim(),
+        })
       });
       if (!sessionResponse.ok) {
         return false;

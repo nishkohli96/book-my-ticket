@@ -8,6 +8,7 @@ import {
 import { postgresDatabase } from '@/db';
 import { usersSchema } from '@/db/schema';
 import { sessionStore } from '@/lib';
+import { SessionRevocationReason } from '@/types';
 import { sendSuccessResponse, sendErrorResponse } from '@/utils';
 
 class ProfileService {
@@ -163,7 +164,7 @@ class ProfileService {
         });
       }
 
-      await sessionStore.revokeAllForUser(userId);
+      await sessionStore.revokeAllForUser(userId, SessionRevocationReason.ACCOUNT_DEACTIVATED);
 
       return sendSuccessResponse(res, { message: 'Account deactivated.' });
     } catch(error) {

@@ -28,6 +28,7 @@ import {
   sessionStore
 } from '@/lib';
 import { winstonLogger } from '@/middleware';
+import { SessionRevocationReason } from '@/types';
 import {
   sendSuccessResponse,
   sendErrorResponse
@@ -478,7 +479,7 @@ class AuthService {
       }
 
       /* shortcut: runs after the DB commit, so a Redis outage here leaves old sessions alive until they expire; add an outbox/retry if that matters. */
-      await sessionStore.revokeAllForUser(redeemed);
+      await sessionStore.revokeAllForUser(redeemed, SessionRevocationReason.PASSWORD_RESET);
 
       return sendSuccessResponse(res, {
         message: 'Password has been reset. Please log in with your new password.',
